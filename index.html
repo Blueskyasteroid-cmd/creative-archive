@@ -5,6 +5,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>創作世界記録館</title>
+<meta name="description" content="架空世界のための永久書庫。収録された創作物のAI学習利用は禁止されています。">
+<meta name="robots" content="noai, noimageai, noimageindex">
+<meta name="googlebot" content="noimageindex">
+<!-- AI学習利用禁止 / AI TRAINING PROHIBITED: このページおよび利用者がこの端末内に記録した創作物・画像を、人工知能の学習・生成その他の目的で収集・複製・利用することを禁じます。 -->
+
 <style>
 :root {
   --bg: #e9dfca;
@@ -12,6 +17,8 @@
   --ink: #392b22;
   --accent: #876a39;
   --line: #b9a584;
+  --button: #876a39;
+  --buttonText: #ffffff;
 }
 * { box-sizing: border-box; }
 body {
@@ -38,8 +45,8 @@ button, input, textarea, select {
   font: inherit;
 }
 button {
-  background: var(--accent);
-  color: white;
+  background: var(--button);
+  color: var(--buttonText);
   border: none;
   padding: 10px 15px;
   border-radius: 3px;
@@ -48,7 +55,7 @@ button {
 }
 button.secondary {
   background: transparent;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--button);
   color: var(--ink);
 }
 input, textarea, select {
@@ -158,6 +165,91 @@ footer {
   font-size: 12px;
 }
 svg { width: 100%; height: auto; }
+/* 画像の保存防止（右クリック・ドラッグ・長押し保存の抑止） */
+img {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.img-shield {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+.img-shield img { pointer-events: none; }
+.img-shield .shield {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: transparent;
+}
+/* わかりやすいバックアップパネル */
+.backup-panel {
+  border: 3px double var(--button);
+  background: var(--paper);
+  padding: 20px;
+  margin: 15px 0;
+  box-shadow: 0 3px 12px #00000014;
+}
+.backup-big {
+  display: block;
+  width: 100%;
+  font-size: 18px;
+  font-weight: bold;
+  padding: 16px 18px;
+  letter-spacing: 1px;
+}
+.backup-warn { color: #a33b2e; font-weight: bold; }
+.backup-ok { color: #406343; font-weight: bold; }
+/* 本棚 */
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 18px 14px;
+  padding: 18px 6px 14px;
+  border-bottom: 10px solid var(--accent);
+  box-shadow: 0 10px 0 -6px #00000022;
+  margin-bottom: 22px;
+}
+.book {
+  min-height: 225px;
+  border-radius: 4px 10px 10px 4px;
+  border: 1px solid #00000033;
+  border-left: 10px solid #00000030;
+  box-shadow: 3px 4px 10px #00000030;
+  padding: 14px 10px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  color: #fff;
+  text-shadow: 0 1px 3px #00000066;
+  overflow-wrap: anywhere;
+}
+.book .book-icon { font-size: 30px; text-align: center; }
+.book h3 { margin: 8px 0 6px; font-size: 17px; text-align: center; }
+.book .book-desc { font-size: 12px; opacity: .92; flex: 1; white-space: pre-wrap; }
+.book .book-meta { font-size: 11px; text-align: center; opacity: .92; }
+.book.current-book { outline: 3px solid var(--button); outline-offset: 2px; }
+.book-actions { display: flex; flex-wrap: wrap; gap: 2px; }
+.book-actions button {
+  font-size: 12px; padding: 6px 8px; margin: 2px;
+  background: var(--paper); color: var(--ink);
+  border: 1px solid var(--line); text-shadow: none;
+}
+.book-new {
+  min-height: 225px;
+  border: 2px dashed var(--button);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 17px;
+  cursor: pointer;
+}
+.preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+.preset-chip {
+  border-radius: 20px; padding: 8px 14px; margin: 0;
+  border: 1px solid #00000033; font-size: 14px;
+}
 @media(min-width: 700px) {
   .grid { grid-template-columns: repeat(4, 1fr); }
 }
@@ -173,16 +265,18 @@ svg { width: 100%; height: auto; }
 
 <nav>
   <button onclick="home()">書庫</button>
-  <button onclick="worldManager()">世界管理</button>
+  <button onclick="worldManager()">📚 本棚・世界管理</button>
   <button onclick="tools()">創作支援</button>
   <button onclick="settings()">設定</button>
+  <button onclick="backup()">💾 バックアップ保存</button>
 </nav>
 
 <main id="app"></main>
 
 <footer>
   創作世界記録館<br>
-  Creative World Archives
+  Creative World Archives<br>
+  <span>収録された創作物・画像のAI学習利用および無断転載を禁じます。</span>
 </footer>
 
 <script>
@@ -275,8 +369,42 @@ let data = {
   worlds: [],
   current: null,
   theme: {},
-  questions: {}
+  questions: {},
+  lastBackup: null
 };
+let currentView = "home";
+const SITE_URL = "https://blueskyasteroid-cmd.github.io/creative-archive/";
+const bookPalette = ["#876a39","#850c1c","#2f4b7c","#406343","#563263","#8a3324","#335c5c","#6b4f1d","#4a3b5c","#7a3b4f"];
+const bookIcons = ["📖","🌙","⚔️","🏰","🐉","🔮","🗺️","👑","🌸","⭐"];
+
+function normalizeData() {
+  if(!Array.isArray(data.worlds)) data.worlds = [];
+  if(!data.theme) data.theme = {};
+  if(!data.questions) data.questions = {};
+  if(data.lastBackup === undefined) data.lastBackup = null;
+  // 既存利用者向け移行: ボタン色が未設定なら、従来の装飾色を引き継ぐ
+  if(!data.theme.button && data.theme.accent)
+    data.theme.button = data.theme.accent;
+  data.worlds.forEach((w,i) => {
+    if(!w.records) w.records = {};
+    if(!w.color) w.color = bookPalette[i % bookPalette.length];
+    if(!w.icon) w.icon = bookIcons[i % bookIcons.length];
+    if(!w.created) w.created = Date.now();
+    if(w.pinned === undefined) w.pinned = false;
+  });
+}
+
+function worldRecordCount(w) {
+  return Object.values(w.records || {})
+    .reduce((sum,list) => sum + (Array.isArray(list) ? list.length : 0), 0);
+}
+function worldUpdated(w) {
+  let latest = w.updated || w.created || 0;
+  Object.values(w.records || {}).forEach(list => {
+    (list || []).forEach(r => { if((r.updated || 0) > latest) latest = r.updated; });
+  });
+  return latest;
+}
 
 function openDB() {
   return new Promise((resolve,reject) => {
@@ -298,6 +426,7 @@ function load() {
       .objectStore("storage").get("archive");
     req.onsuccess = () => {
       if(req.result) data = req.result;
+      normalizeData();
       resolve();
     };
     req.onerror = reject;
@@ -322,15 +451,72 @@ function records(cat) {
   return w.records[cat];
 }
 
+function backupStatusText() {
+  if(!data.lastBackup)
+    return `<span class="backup-warn">⚠ まだ一度もバックアップを保存していません</span>`;
+  const days = Math.floor((Date.now() - data.lastBackup) / 86400000);
+  const when = new Date(data.lastBackup).toLocaleString("ja-JP");
+  if(days >= 7)
+    return `<span class="backup-warn">⚠ 最後のバックアップは ${esc(when)}（${days}日前）です。新しい保存をおすすめします</span>`;
+  return `<span class="backup-ok">✓ 最後のバックアップ：${esc(when)}</span>`;
+}
+
+function backupPanelHTML() {
+  return `
+  <div class="backup-panel">
+    <h3 style="margin-top:0">💾 保存・バックアップ</h3>
+    <p>記録は<strong>この端末の中に自動保存</strong>されていますが、端末の故障やブラウザのデータ消去で消えることがあります。
+    下のボタンで<strong>全ての創作世界・資料・画像を1つのファイル（JSON）に書き出して保存</strong>できます。編集したら、その都度押すのがおすすめです。</p>
+    <p id="backupStatus">${backupStatusText()}</p>
+    <button class="backup-big" onclick="backup()">💾 今すぐバックアップを保存する<br><small>（全データをJSONファイルでダウンロード）</small></button>
+    <label style="margin-top:14px">バックアップファイルから復元・別の本を取り込む</label>
+    <input type="file" accept=".json,application/json" onchange="restore(this)">
+    <p class="muted">復元すると現在のデータは置き換わります。1冊だけのファイル（個別バックアップ）を選んだ場合は、本棚へ追加されます。</p>
+  </div>`;
+}
+
+function refreshBackupStatus() {
+  const el = $("backupStatus");
+  if(el) el.innerHTML = backupStatusText();
+}
+
+function imgHTML(src) {
+  return `<span class="img-shield"><img src="${esc(src)}" draggable="false" alt=""><span class="shield" oncontextmenu="return false"></span></span>`;
+}
+
+function shareText(text) {
+  window.open("https://x.com/intent/tweet?text="
+    + encodeURIComponent(text),"_blank","noopener");
+}
+function shareWorld(id) {
+  const w = data.worlds.find(x => x.id === id);
+  if(!w) return;
+  const desc = (w.description || "").slice(0,80);
+  shareText(`『${w.name}』\n${desc}\n資料 ${worldRecordCount(w)} 件 ― 創作世界記録館\n#創作世界記録館 #創作\n${SITE_URL}`);
+}
+function shareShelf() {
+  const total = data.worlds.reduce((n,w) => n + worldRecordCount(w), 0);
+  shareText(`創作世界記録館の本棚に ${data.worlds.length} 冊・資料 ${total} 件を収蔵中。\n#創作世界記録館 #創作\n${SITE_URL}`);
+}
+
 function home() {
+  currentView = "home";
   const w = world();
   app.innerHTML = `
+    ${backupPanelHTML()}
     <div class="panel">
       <div class="muted">現在閲覧中の創作世界</div>
       <h2>${esc(w?.name || "未登録")}</h2>
       <p>${esc(w?.description || "新しい創作世界を登録しましょう。")}</p>
-      <button onclick="worldManager()">世界を切り替える</button>
+      <button onclick="worldManager()">📚 本棚で世界を切り替える</button>
+      ${w ? `<button class="secondary" onclick="shareWorld('${w.id}')">𝕏 この世界をXで共有</button>` : ""}
     </div>
+    ${data.worlds.length ? `
+    <h2>📚 本棚（${data.worlds.length}冊）</h2>
+    <div class="shelf">
+      ${shelfBooksHTML(data.worlds)}
+    </div>
+    <button class="secondary" onclick="shareShelf()">𝕏 本棚をXで共有</button>` : ""}
     ${w ? `
     <div class="grid">
       ${Object.entries(categories).map(([key,val]) => `
@@ -344,28 +530,121 @@ function home() {
   `;
 }
 
+let shelfQuery = "";
+let shelfSort = "updated";
+
+function shelfBooksHTML(list) {
+  const sorted = [...list].sort((a,b) => {
+    if(a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return worldUpdated(b) - worldUpdated(a);
+  });
+  return sorted.map(w => `
+    <div>
+      <div class="book ${w.id === data.current ? "current-book" : ""}"
+        style="background:${esc(w.color)}"
+        onclick="selectWorld('${w.id}')" title="クリックでこの世界を開く">
+        <div class="book-icon">${esc(w.icon || "📖")}</div>
+        <h3>${w.pinned ? "📌 " : ""}${esc(w.name)}</h3>
+        <div class="book-desc">${esc((w.description || "").slice(0,90))}</div>
+        <div class="book-meta">資料 ${worldRecordCount(w)} 件<br>${worldUpdated(w) ? new Date(worldUpdated(w)).toLocaleDateString("ja-JP") + " 更新" : ""}${w.id === data.current ? "<br>― 現在開いている本 ―" : ""}</div>
+      </div>
+      <div class="book-actions">
+        <button onclick="selectWorld('${w.id}')">開く</button>
+        <button onclick="editWorld('${w.id}')">編集</button>
+        <button onclick="togglePin('${w.id}')">${w.pinned ? "ピン外す" : "ピン留め"}</button>
+        <button onclick="shareWorld('${w.id}')">𝕏共有</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function renderShelf() {
+  const el = $("shelfArea");
+  if(!el) return;
+  let list = data.worlds.filter(w =>
+    (w.name + " " + (w.description || "")).toLowerCase()
+      .includes(shelfQuery.toLowerCase()));
+  list.sort((a,b) => {
+    if(a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    if(shelfSort === "name") return a.name.localeCompare(b.name,"ja");
+    if(shelfSort === "created") return (a.created || 0) - (b.created || 0);
+    return worldUpdated(b) - worldUpdated(a);
+  });
+  el.innerHTML = list.length
+    ? `<div class="shelf">${shelfBooksHTML(list)}</div>`
+    : `<div class="panel">条件に合う本がありません。</div>`;
+}
+
 function worldManager() {
+  currentView = "shelf";
   app.innerHTML = `
-    <h2>創作世界の管理</h2>
+    <h2>📚 本棚 ― 創作世界の管理</h2>
+    <p class="muted">創作世界は1冊の本として本棚に並びます。本をクリックするとその世界が開きます。何冊でも追加できます。</p>
     <div class="panel">
+      <h3>📖 新しい本を作る（新しい創作世界）</h3>
       <label>世界・作品の名称</label>
       <input id="worldName" placeholder="新しい創作世界">
       <label>概要</label>
       <textarea id="worldDesc"></textarea>
-      <button onclick="addWorld()">新規登録</button>
+      <label>表紙の色</label>
+      <input type="color" id="worldColor" value="#876a39">
+      <label>表紙のアイコン</label>
+      <select id="worldIcon">
+        ${bookIcons.map(i => `<option value="${i}">${i}</option>`).join("")}
+      </select>
+      <button onclick="addWorld()">＋ 本棚に追加</button>
     </div>
-    ${data.worlds.map(w => `
-      <div class="record">
-        <h3>${esc(w.name)}</h3>
-        <p>${esc(w.description)}</p>
-        <button onclick="selectWorld('${w.id}')">閲覧</button>
-        <button class="secondary"
-          onclick="editWorld('${w.id}')">編集</button>
-        <button class="secondary"
-          onclick="deleteWorld('${w.id}')">削除</button>
-      </div>
-    `).join("")}
+    <input id="shelfSearch" placeholder="本のタイトル・概要で検索" value="${esc(shelfQuery)}"
+      oninput="shelfQuery=this.value;renderShelf()">
+    <select id="shelfSortSel" onchange="shelfSort=this.value;renderShelf()">
+      <option value="updated" ${shelfSort==="updated"?"selected":""}>更新順</option>
+      <option value="name" ${shelfSort==="name"?"selected":""}>名前順</option>
+      <option value="created" ${shelfSort==="created"?"selected":""}>作った順</option>
+    </select>
+    <div id="shelfArea"></div>
+    <div id="shelfDetail"></div>
+    ${backupPanelHTML()}
   `;
+  renderShelf();
+  renderShelfDetail();
+}
+
+function renderShelfDetail() {
+  const el = $("shelfDetail");
+  if(!el) return;
+  el.innerHTML = data.worlds.map(w => `
+      <div class="record">
+        <h3>${esc(w.icon || "📖")} ${esc(w.name)} <span class="tag">資料 ${worldRecordCount(w)} 件</span>${w.id === data.current ? `<span class="tag">現在開いている本</span>` : ""}</h3>
+        <p>${esc(w.description)}</p>
+        <button onclick="selectWorld('${w.id}')">開く（閲覧）</button>
+        <button class="secondary" onclick="editWorld('${w.id}')">編集</button>
+        <button class="secondary" onclick="duplicateWorld('${w.id}')">複製</button>
+        <button class="secondary" onclick="backupWorld('${w.id}')">💾 この本だけバックアップ</button>
+        <button class="secondary" onclick="shareWorld('${w.id}')">𝕏 Xで共有</button>
+        <button class="secondary" onclick="deleteWorld('${w.id}')">削除</button>
+      </div>
+    `).join("");
+}
+
+function togglePin(id) {
+  const w = data.worlds.find(x => x.id === id);
+  if(!w) return;
+  w.pinned = !w.pinned;
+  save();
+  if(currentView === "shelf") { renderShelf(); renderShelfDetail(); } else home();
+}
+
+function duplicateWorld(id) {
+  const src = data.worlds.find(x => x.id === id);
+  if(!src) return;
+  const copy = JSON.parse(JSON.stringify(src));
+  copy.id = uid();
+  copy.name += "（複製）";
+  copy.created = Date.now();
+  copy.pinned = false;
+  data.worlds.push(copy);
+  save();
+  worldManager();
 }
 
 function addWorld() {
@@ -375,6 +654,10 @@ function addWorld() {
     id: uid(),
     name,
     description: $("worldDesc").value,
+    color: $("worldColor")?.value || bookPalette[data.worlds.length % bookPalette.length],
+    icon: $("worldIcon")?.value || "📖",
+    created: Date.now(),
+    pinned: false,
     records: {}
   };
   data.worlds.push(w);
@@ -391,11 +674,35 @@ function selectWorld(id) {
 
 function editWorld(id) {
   const w = data.worlds.find(x => x.id === id);
-  const name = prompt("世界の名称",w.name);
-  if(name === null || !name.trim()) return;
-  const desc = prompt("概要",w.description);
+  if(!w) return;
+  currentView = "shelf";
+  app.innerHTML = `
+    <h2>📖 本の編集 ― ${esc(w.name)}</h2>
+    <div class="panel">
+      <label>世界・作品の名称</label>
+      <input id="editWorldName" value="${esc(w.name)}">
+      <label>概要</label>
+      <textarea id="editWorldDesc">${esc(w.description)}</textarea>
+      <label>表紙の色</label>
+      <input type="color" id="editWorldColor" value="${esc(w.color || "#876a39")}">
+      <label>表紙のアイコン</label>
+      <select id="editWorldIcon">
+        ${bookIcons.map(i => `<option value="${i}" ${i===w.icon?"selected":""}>${i}</option>`).join("")}
+      </select>
+      <button onclick="saveWorldEdit('${w.id}')">保存する</button>
+      <button class="secondary" onclick="worldManager()">キャンセル</button>
+    </div>
+  `;
+}
+function saveWorldEdit(id) {
+  const w = data.worlds.find(x => x.id === id);
+  const name = $("editWorldName").value.trim();
+  if(!name) return alert("世界の名前を入力してください。");
   w.name = name;
-  if(desc !== null) w.description = desc;
+  w.description = $("editWorldDesc").value;
+  w.color = $("editWorldColor").value;
+  w.icon = $("editWorldIcon").value;
+  w.updated = Date.now();
   save();
   worldManager();
 }
@@ -455,8 +762,7 @@ function renderRecords(cat) {
   $("recordList").innerHTML = list.length
     ? list.map(r => `
       <div class="record">
-        ${r.images?.[0] ?
-          `<img src="${esc(r.images[0])}">` : ""}
+        ${r.images?.[0] ? imgHTML(r.images[0]) : ""}
         <h3>${r.favorite ? "★ " : ""}${esc(r.name)}</h3>
         ${(r.tags || "").split(",").filter(Boolean)
           .map(t => `<span class="tag">${esc(t)}</span>`).join("")}
@@ -471,6 +777,8 @@ function renderRecords(cat) {
             onclick="editor('${cat}','${r.id}')">編集</button>
           <button class="secondary"
             onclick="favorite('${cat}','${r.id}')">★</button>
+          <button class="secondary"
+            onclick="shareX('${cat}','${r.id}')">𝕏共有</button>
           <button class="secondary"
             onclick="duplicate('${cat}','${r.id}')">複製</button>
           <button class="secondary"
@@ -560,7 +868,7 @@ async function addImages(input) {
 function previewImages() {
   $("imagePreview").innerHTML = draftImages.map((src,i) => `
     <div>
-      <img src="${esc(src)}">
+      ${imgHTML(src)}
       <button class="secondary" onclick="
         draftImages.splice(${i},1);previewImages()">
         画像削除
@@ -616,8 +924,7 @@ function detail(cat,id) {
     <h2>${esc(r.name)}</h2>
     <div class="panel">
       <div class="gallery">
-        ${(r.images || []).map(src =>
-          `<img src="${esc(src)}">`).join("")}
+        ${(r.images || []).map(src => imgHTML(src)).join("")}
       </div>
       ${Object.entries(r.fields || {})
         .filter(([k,v]) => v)
@@ -627,7 +934,7 @@ function detail(cat,id) {
         `).join("")}
       <button onclick="editor('${cat}','${id}')">編集</button>
       <button onclick="exportText('${cat}','${id}')">文章出力</button>
-      <button onclick="shareX('${cat}','${id}')">Xで共有</button>
+      <button onclick="shareX('${cat}','${id}')">𝕏 Xで共有</button>
       <button onclick="historyPage('${cat}','${id}')">編集履歴</button>
       ${cat === "characters" ? `
         <button onclick="questionPage('${id}')">100の質問</button>
@@ -702,11 +1009,11 @@ function exportText(cat,id) {
 
 function shareX(cat,id) {
   const r = records(cat).find(x => x.id === id);
+  if(!r) return;
   const text = r.name + "\n" +
     Object.values(r.fields || {}).filter(Boolean)
-      .join(" ").slice(0,85) + "\n#創作世界記録館";
-  window.open("https://twitter.com/intent/tweet?text="
-    + encodeURIComponent(text),"_blank","noopener");
+      .join(" ").slice(0,85) + "\n#創作世界記録館 #創作\n" + SITE_URL;
+  shareText(text);
 }
 
 function relationPage(cat) {
@@ -887,6 +1194,7 @@ function questionPage(id) {
 }
 
 function tools() {
+  currentView = "tools";
   app.innerHTML = `
     <h2>創作支援室</h2>
     <div class="panel">
@@ -1055,8 +1363,21 @@ const defaultTheme = {
   paper:"#f8f2e6",
   ink:"#392b22",
   accent:"#876a39",
-  line:"#b9a584"
+  line:"#b9a584",
+  button:"#876a39",
+  buttonText:"#ffffff"
 };
+const buttonPresets = [
+  ["金茶","#876a39","#ffffff"],["深紅","#850c1c","#ffffff"],
+  ["藍","#2f4b7c","#ffffff"],["森緑","#406343","#ffffff"],
+  ["紫","#563263","#ffffff"],["漆黒×金","#262626","#f3d27a"],
+  ["生成り×茶","#f8f2e6","#392b22"],["桜","#c85a7e","#ffffff"]
+];
+function applyButtonPreset(button,buttonText) {
+  data.theme.button = button;
+  data.theme.buttonText = buttonText;
+  applyTheme(); save(); settings();
+}
 
 function applyTheme() {
   Object.entries({...defaultTheme,...data.theme})
@@ -1067,9 +1388,11 @@ function applyTheme() {
 }
 
 function settings() {
+  currentView = "settings";
   const labels = {
     bg:"背景色",paper:"資料用紙の色",
-    ink:"文字色",accent:"装飾・ボタン色",line:"枠線色"
+    ink:"文字色",accent:"装飾色",line:"枠線色",
+    button:"ボタンの色",buttonText:"ボタンの文字色"
   };
   app.innerHTML = `
     <h2>記録館の設定</h2>
@@ -1085,15 +1408,24 @@ function settings() {
         `).join("")}
       <button onclick="resetTheme()">初期配色</button>
       <button onclick="darkTheme()">ダークモード</button>
+      <h3>ボタンの色（プリセット）</h3>
+      <p class="muted">選ぶと全てのボタン（書庫・本棚・保存など）にすぐ反映されます。上の「ボタンの色」「ボタンの文字色」では自由な色も選べます。</p>
+      <div class="preset-row">
+        ${buttonPresets.map(([name,b,t]) =>
+          `<button class="preset-chip" style="background:${b};color:${t}" onclick="applyButtonPreset('${b}','${t}')">${name}</button>`).join("")}
+      </div>
+      <p>プレビュー：</p>
+      <button>通常ボタン</button>
+      <button class="secondary">サブボタン</button>
+      <button onclick="backup()">💾 バックアップ保存</button>
     </div>
     <div class="panel">
-      <h3>データ管理</h3>
-      <p>定期的にバックアップを保存してください。</p>
-      <button onclick="backup()">バックアップ出力</button>
-      <label>バックアップから復元</label>
-      <input type="file" accept=".json,application/json"
-        onchange="restore(this)">
+      <h3>🛡 保護について</h3>
+      <p>・創作データはサーバーへ送信されず、<strong>この端末のブラウザ内だけ</strong>に保存されます。公開されているのは記録館のプログラム本体だけです。</p>
+      <p>・AI学習対策として、学習用クローラーへの拒否（robots.txt／noaiメタタグ）を設定しています。ただし、これは収集側への「拒否の意思表示」であり、ルールを守らない収集を技術的に100%防ぐことはできません。</p>
+      <p>・画像は右クリック・ドラッグ・長押しによる保存をできないようにしています。ただし、スクリーンショットや画面の撮影までは防げません。</p>
     </div>
+    ${backupPanelHTML()}
   `;
 }
 
@@ -1105,20 +1437,51 @@ function resetTheme() {
 function darkTheme() {
   data.theme={
     bg:"#171411",paper:"#29231e",
-    ink:"#eee4d2",accent:"#927445",line:"#665644"
+    ink:"#eee4d2",accent:"#927445",line:"#665644",
+    button:"#927445",buttonText:"#ffffff"
   };
   applyTheme();save();settings();
 }
 
+function backupFilename(prefix) {
+  const d = new Date();
+  const pad = n => String(n).padStart(2,"0");
+  return `${prefix}-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+}
 function backup() {
+  data.lastBackup = Date.now();
+  save();
   download(JSON.stringify(data),
-    "creative-archive-backup.json","application/json");
+    backupFilename("creative-archive-backup"),"application/json");
+  refreshBackupStatus();
+  alert("バックアップを保存しました。\nダウンロードされたJSONファイルが全データの控えです。大切に保管してください。");
+}
+function backupWorld(id) {
+  const w = data.worlds.find(x => x.id === id);
+  if(!w) return;
+  download(JSON.stringify({
+    type:"creative-archive-world", version:1, world:w
+  }), backupFilename("creative-archive-" + w.name.replace(/[\\/:*?"<>|]/g,"_")), "application/json");
+  alert(`『${w.name}』だけのバックアップを保存しました。復元欄で選ぶと本棚へ追加されます。`);
 }
 
 async function restore(input) {
   if(!input.files[0]) return;
   try {
     const restored=JSON.parse(await input.files[0].text());
+    if(restored.type === "creative-archive-world" && restored.world) {
+      const w = restored.world;
+      if(typeof w.id !== "string" || typeof w.name !== "string"
+        || !w.records || typeof w.records !== "object")
+        throw new Error("invalid");
+      if(!confirm(`『${w.name}』を本棚へ追加しますか？`)) return;
+      w.id = uid();
+      data.worlds.push(w);
+      normalizeData();
+      save(); applyTheme(); worldManager();
+      alert("本棚に追加しました。");
+      return;
+    }
     if(!Array.isArray(restored.worlds))
       throw new Error("invalid");
     if(!restored.worlds.every(w =>
@@ -1132,13 +1495,23 @@ async function restore(input) {
       worlds:restored.worlds,
       current:restored.current,
       theme:restored.theme || {},
-      questions:restored.questions || {}
+      questions:restored.questions || {},
+      lastBackup:restored.lastBackup || null
     };
+    normalizeData();
     save();applyTheme();home();
   } catch(e) {
     alert("バックアップを読み込めませんでした。");
   }
 }
+
+document.addEventListener("contextmenu", e => {
+  if(e.target.closest && (e.target.closest(".img-shield") || e.target.tagName === "IMG"))
+    e.preventDefault();
+});
+document.addEventListener("dragstart", e => {
+  if(e.target.tagName === "IMG") e.preventDefault();
+});
 
 async function init() {
   try {
