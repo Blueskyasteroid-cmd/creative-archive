@@ -1,0 +1,1157 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>創作世界記録館</title>
+<style>
+:root {
+  --bg: #e9dfca;
+  --paper: #f8f2e6;
+  --ink: #392b22;
+  --accent: #876a39;
+  --line: #b9a584;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+}
+header {
+  text-align: center;
+  padding: 35px 15px;
+  border-bottom: 3px double var(--accent);
+}
+header h1 {
+  font-size: 30px;
+  letter-spacing: 5px;
+  margin: 12px 0;
+}
+header small {
+  letter-spacing: 4px;
+  color: var(--accent);
+}
+button, input, textarea, select {
+  font: inherit;
+}
+button {
+  background: var(--accent);
+  color: white;
+  border: none;
+  padding: 10px 15px;
+  border-radius: 3px;
+  cursor: pointer;
+  margin: 3px;
+}
+button.secondary {
+  background: transparent;
+  border: 1px solid var(--accent);
+  color: var(--ink);
+}
+input, textarea, select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  margin: 6px 0 12px;
+  font-size: 16px;
+}
+textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+input[type=color] {
+  height: 45px;
+  padding: 3px;
+}
+main {
+  max-width: 1000px;
+  margin: auto;
+  padding: 18px;
+}
+.panel {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 20px;
+  margin: 15px 0;
+  box-shadow: 0 3px 12px #0000000c;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.tile {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  text-align: center;
+  padding: 22px 8px;
+  cursor: pointer;
+}
+.tile span {
+  display: block;
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+nav {
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+}
+nav button { white-space: nowrap; }
+h2 {
+  border-bottom: 3px double var(--line);
+  padding-bottom: 12px;
+}
+label {
+  display: block;
+  font-size: 14px;
+}
+.record {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 15px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.record img {
+  width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+}
+.record p { white-space: pre-wrap; }
+.muted {
+  opacity: .65;
+  font-size: 12px;
+}
+.tag {
+  display: inline-block;
+  border: 1px solid var(--line);
+  padding: 3px 8px;
+  margin: 3px;
+  font-size: 12px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.gallery img {
+  width: 100%;
+  height: 160px;
+  object-fit: contain;
+}
+footer {
+  text-align: center;
+  padding: 30px;
+  opacity: .65;
+  font-size: 12px;
+}
+svg { width: 100%; height: auto; }
+@media(min-width: 700px) {
+  .grid { grid-template-columns: repeat(4, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <small>CREATIVE ARCHIVES</small>
+  <h1>創作世界記録館</h1>
+  <div>― 架空世界のための永久書庫 ―</div>
+</header>
+
+<nav>
+  <button onclick="home()">書庫</button>
+  <button onclick="worldManager()">世界管理</button>
+  <button onclick="tools()">創作支援</button>
+  <button onclick="settings()">設定</button>
+</nav>
+
+<main id="app"></main>
+
+<footer>
+  創作世界記録館<br>
+  Creative World Archives
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const app = $("app");
+
+const uid = () => Date.now().toString(36)
+  + Math.random().toString(36).slice(2,8);
+
+const esc = value => String(value ?? "")
+  .replaceAll("&","&amp;")
+  .replaceAll("<","&lt;")
+  .replaceAll(">","&gt;")
+  .replaceAll('"',"&quot;")
+  .replaceAll("'","&#39;");
+
+const categories = {
+  characters: ["♙","人物図鑑"],
+  lore: ["♜","世界観資料"],
+  places: ["⌖","地理・国家"],
+  religions: ["✦","宗教・神話"],
+  organizations: ["♛","組織・派閥"],
+  species: ["❋","種族・怪異"],
+  timeline: ["⌛","歴史・年表"],
+  stories: ["▤","物語・シナリオ"],
+  foreshadow: ["◇","伏線管理"],
+  relations: ["♧","人物相関図"],
+  family: ["♧","家系図"],
+  gallery: ["▧","美術資料室"],
+  glossary: ["▣","用語辞典"],
+  documents: ["§","作中文書"],
+  notes: ["✎","創作ノート"],
+  unused: ["☾","未採用設定"]
+};
+
+const schemas = {
+  characters: [
+    "ふりがな","別名","年齢","性別","誕生日",
+    "身長(cm)","体重","種族","所属","職業・役職",
+    "性格","MBTI","エニアグラム","容姿",
+    "衣装","好きなもの","嫌いなもの","趣味",
+    "特技・能力","弱点","一人称","二人称",
+    "口調","サンプル台詞","生い立ち",
+    "過去・秘密","思想・価値観","信仰",
+    "目的・欲望","恐怖","人間関係",
+    "イメージカラー","イメージソング",
+    "イメージ香水","生存状態","作者用メモ"
+  ],
+  lore: [
+    "概要","ジャンル","テーマ","時代背景",
+    "文明レベル","政治","法律","経済",
+    "文化","風習","言語","通貨","食文化",
+    "魔法・科学","禁忌","世界の法則",
+    "隠された真実"
+  ],
+  places: [
+    "所在地","地形","気候","人口",
+    "歴史","文化","統治者","名所","地図資料"
+  ],
+  religions: [
+    "教義","信仰対象","創始者","聖典",
+    "儀式","供物","禁忌","神話","歴史"
+  ],
+  organizations: [
+    "代表者","構成員","目的","活動内容",
+    "拠点","歴史","規則","敵対組織"
+  ],
+  species: [
+    "分類","外見","生態","能力","弱点",
+    "生息地","起源","伝承","危険度"
+  ],
+  timeline: ["年代","場所","関係人物","事件内容","影響"],
+  stories: [
+    "章・話数","あらすじ","登場人物",
+    "舞台","本文","分岐ルート","結末","進捗"
+  ],
+  foreshadow: [
+    "登場箇所","伏線の内容","回収予定",
+    "回収状況","関連人物"
+  ],
+  gallery: ["説明","参考URL","カラーパレット"],
+  glossary: ["読み方","分類","意味","関連用語"],
+  documents: ["発行者","作中の日付","文書分類","本文"],
+  notes: ["内容","今後の予定"],
+  unused: ["内容","不採用の理由","再利用案"]
+};
+
+let db;
+let data = {
+  worlds: [],
+  current: null,
+  theme: {},
+  questions: {}
+};
+
+function openDB() {
+  return new Promise((resolve,reject) => {
+    const req = indexedDB.open("CreativeArchives",1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore("storage");
+    };
+    req.onsuccess = () => {
+      db = req.result;
+      resolve();
+    };
+    req.onerror = reject;
+  });
+}
+
+function load() {
+  return new Promise((resolve,reject) => {
+    const req = db.transaction("storage")
+      .objectStore("storage").get("archive");
+    req.onsuccess = () => {
+      if(req.result) data = req.result;
+      resolve();
+    };
+    req.onerror = reject;
+  });
+}
+
+function save() {
+  if(!db) return;
+  const tx = db.transaction("storage","readwrite");
+  tx.objectStore("storage").put(data,"archive");
+  tx.onerror = () => alert("保存に失敗しました。バックアップを作成してください。");
+}
+
+function world() {
+  return data.worlds.find(w => w.id === data.current);
+}
+
+function records(cat) {
+  const w = world();
+  if(!w) return [];
+  if(!w.records[cat]) w.records[cat] = [];
+  return w.records[cat];
+}
+
+function home() {
+  const w = world();
+  app.innerHTML = `
+    <div class="panel">
+      <div class="muted">現在閲覧中の創作世界</div>
+      <h2>${esc(w?.name || "未登録")}</h2>
+      <p>${esc(w?.description || "新しい創作世界を登録しましょう。")}</p>
+      <button onclick="worldManager()">世界を切り替える</button>
+    </div>
+    ${w ? `
+    <div class="grid">
+      ${Object.entries(categories).map(([key,val]) => `
+        <div class="tile" onclick="openCategory('${key}')">
+          <span>${val[0]}</span>
+          ${val[1]}
+          <div class="muted">${records(key).length} 件</div>
+        </div>
+      `).join("")}
+    </div>` : ""}
+  `;
+}
+
+function worldManager() {
+  app.innerHTML = `
+    <h2>創作世界の管理</h2>
+    <div class="panel">
+      <label>世界・作品の名称</label>
+      <input id="worldName" placeholder="新しい創作世界">
+      <label>概要</label>
+      <textarea id="worldDesc"></textarea>
+      <button onclick="addWorld()">新規登録</button>
+    </div>
+    ${data.worlds.map(w => `
+      <div class="record">
+        <h3>${esc(w.name)}</h3>
+        <p>${esc(w.description)}</p>
+        <button onclick="selectWorld('${w.id}')">閲覧</button>
+        <button class="secondary"
+          onclick="editWorld('${w.id}')">編集</button>
+        <button class="secondary"
+          onclick="deleteWorld('${w.id}')">削除</button>
+      </div>
+    `).join("")}
+  `;
+}
+
+function addWorld() {
+  const name = $("worldName").value.trim();
+  if(!name) return alert("世界の名前を入力してください。");
+  const w = {
+    id: uid(),
+    name,
+    description: $("worldDesc").value,
+    records: {}
+  };
+  data.worlds.push(w);
+  data.current = w.id;
+  save();
+  home();
+}
+
+function selectWorld(id) {
+  data.current = id;
+  save();
+  home();
+}
+
+function editWorld(id) {
+  const w = data.worlds.find(x => x.id === id);
+  const name = prompt("世界の名称",w.name);
+  if(name === null || !name.trim()) return;
+  const desc = prompt("概要",w.description);
+  w.name = name;
+  if(desc !== null) w.description = desc;
+  save();
+  worldManager();
+}
+
+function deleteWorld(id) {
+  if(!confirm("この世界と全設定を削除しますか？")) return;
+  data.worlds = data.worlds.filter(w => w.id !== id);
+  if(data.current === id)
+    data.current = data.worlds[0]?.id || null;
+  save();
+  worldManager();
+}
+
+function openCategory(cat) {
+  if(!world()) return worldManager();
+  if(cat === "relations" || cat === "family")
+    return relationPage(cat);
+
+  app.innerHTML = `
+    <button class="secondary" onclick="home()">書庫へ戻る</button>
+    <h2>${categories[cat][1]}</h2>
+    <button onclick="editor('${cat}')">＋ 新規登録</button>
+    <input id="search" placeholder="名前・設定・タグで検索"
+      oninput="renderRecords('${cat}')">
+    <select id="sort" onchange="renderRecords('${cat}')">
+      <option value="new">更新順</option>
+      <option value="name">名前順</option>
+      <option value="favorite">お気に入り優先</option>
+      <option value="date">年代順</option>
+    </select>
+    <div id="recordList"></div>
+  `;
+  renderRecords(cat);
+}
+
+function renderRecords(cat) {
+  const query = $("search").value.toLowerCase();
+  const sort = $("sort").value;
+  let list = records(cat).filter(r =>
+    JSON.stringify({
+      name:r.name, fields:r.fields, tags:r.tags
+    }).toLowerCase().includes(query)
+  );
+
+  list.sort((a,b) => {
+    if(sort === "name")
+      return a.name.localeCompare(b.name,"ja");
+    if(sort === "favorite")
+      return Number(b.favorite)-Number(a.favorite);
+    if(sort === "date")
+      return String(a.fields?.年代 || "")
+        .localeCompare(String(b.fields?.年代 || ""),
+          "ja",{numeric:true});
+    return (b.updated || 0)-(a.updated || 0);
+  });
+
+  $("recordList").innerHTML = list.length
+    ? list.map(r => `
+      <div class="record">
+        ${r.images?.[0] ?
+          `<img src="${esc(r.images[0])}">` : ""}
+        <h3>${r.favorite ? "★ " : ""}${esc(r.name)}</h3>
+        ${(r.tags || "").split(",").filter(Boolean)
+          .map(t => `<span class="tag">${esc(t)}</span>`).join("")}
+        <div class="muted">
+          ${new Date(r.updated || Date.now()).toLocaleString("ja-JP")}
+        </div>
+        <p>${esc(Object.values(r.fields || {})
+          .filter(Boolean).slice(0,2).join(" / "))}</p>
+        <div class="actions">
+          <button onclick="detail('${cat}','${r.id}')">詳細</button>
+          <button class="secondary"
+            onclick="editor('${cat}','${r.id}')">編集</button>
+          <button class="secondary"
+            onclick="favorite('${cat}','${r.id}')">★</button>
+          <button class="secondary"
+            onclick="duplicate('${cat}','${r.id}')">複製</button>
+          <button class="secondary"
+            onclick="removeRecord('${cat}','${r.id}')">削除</button>
+        </div>
+      </div>
+    `).join("")
+    : `<div class="panel">まだ資料がありません。</div>`;
+}
+
+let draftImages = [];
+let editingFields = [];
+
+function editor(cat,id) {
+  const r = records(cat).find(x => x.id === id);
+  draftImages = [...(r?.images || [])];
+  editingFields = [...new Set([
+    ...(schemas[cat] || []),
+    ...Object.keys(r?.fields || {})
+  ])];
+
+  app.innerHTML = `
+    <h2>${categories[cat][1]}・${r ? "編集" : "新規登録"}</h2>
+    <div class="panel">
+      <label>名称・タイトル</label>
+      <input id="recordName" value="${esc(r?.name)}">
+      <label>タグ（カンマ区切り）</label>
+      <input id="recordTags" value="${esc(r?.tags)}">
+      <label>画像・立ち絵・資料</label>
+      <input type="file" accept="image/*" multiple
+        onchange="addImages(this)">
+      <div class="gallery" id="imagePreview"></div>
+      <div id="fields">
+        ${editingFields.map((f,i) =>
+          fieldHTML(f,i,r?.fields?.[f] || "")
+        ).join("")}
+      </div>
+      <button class="secondary" onclick="customField()">
+        ＋ 自由項目を追加
+      </button>
+      <hr>
+      <button onclick="saveRecord('${cat}','${id || ""}')">
+        保存
+      </button>
+      <button class="secondary"
+        onclick="openCategory('${cat}')">キャンセル</button>
+    </div>
+  `;
+  previewImages();
+}
+
+function fieldHTML(name,i,value) {
+  return `
+    <label>${esc(name)}</label>
+    <textarea id="field${i}">${esc(value)}</textarea>
+  `;
+}
+
+function customField() {
+  const name = prompt("追加する項目名");
+  if(!name || editingFields.includes(name)) return;
+  const i = editingFields.length;
+  editingFields.push(name);
+  $("fields").insertAdjacentHTML("beforeend",
+    fieldHTML(name,i,""));
+}
+
+async function addImages(input) {
+  for(const file of input.files) {
+    if(!file.type.startsWith("image/")) continue;
+    if(file.size > 15000000) {
+      alert("15MB以下の画像を選択してください。");
+      continue;
+    }
+    const result = await new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+    if(result) draftImages.push(result);
+  }
+  previewImages();
+  input.value = "";
+}
+
+function previewImages() {
+  $("imagePreview").innerHTML = draftImages.map((src,i) => `
+    <div>
+      <img src="${esc(src)}">
+      <button class="secondary" onclick="
+        draftImages.splice(${i},1);previewImages()">
+        画像削除
+      </button>
+    </div>
+  `).join("");
+}
+
+function saveRecord(cat,id) {
+  const name = $("recordName").value.trim();
+  if(!name) return alert("名称を入力してください。");
+
+  const old = records(cat).find(r => r.id === id);
+  const fields = {};
+
+  editingFields.forEach((f,i) => {
+    fields[f] = $("field"+i).value;
+  });
+
+  const r = {
+    id: id || uid(),
+    name,
+    tags: $("recordTags").value,
+    fields,
+    images: [...draftImages],
+    favorite: old?.favorite || false,
+    updated: Date.now(),
+    history: [
+      ...(old?.history || []),
+      ...(old ? [{
+        date: old.updated,
+        name: old.name,
+        fields: old.fields
+      }] : [])
+    ].slice(-20)
+  };
+
+  if(old) {
+    const i = records(cat).findIndex(x => x.id === id);
+    records(cat)[i] = r;
+  } else records(cat).push(r);
+
+  save();
+  openCategory(cat);
+}
+
+function detail(cat,id) {
+  const r = records(cat).find(x => x.id === id);
+  if(!r) return openCategory(cat);
+  app.innerHTML = `
+    <button class="secondary"
+      onclick="openCategory('${cat}')">戻る</button>
+    <h2>${esc(r.name)}</h2>
+    <div class="panel">
+      <div class="gallery">
+        ${(r.images || []).map(src =>
+          `<img src="${esc(src)}">`).join("")}
+      </div>
+      ${Object.entries(r.fields || {})
+        .filter(([k,v]) => v)
+        .map(([k,v]) => `
+          <h4>${esc(k)}</h4>
+          <p style="white-space:pre-wrap">${esc(v)}</p>
+        `).join("")}
+      <button onclick="editor('${cat}','${id}')">編集</button>
+      <button onclick="exportText('${cat}','${id}')">文章出力</button>
+      <button onclick="shareX('${cat}','${id}')">Xで共有</button>
+      <button onclick="historyPage('${cat}','${id}')">編集履歴</button>
+      ${cat === "characters" ? `
+        <button onclick="questionPage('${id}')">100の質問</button>
+        <button onclick="makeCard('${id}')">紹介カード生成</button>
+      ` : ""}
+    </div>
+  `;
+}
+
+function favorite(cat,id) {
+  const r = records(cat).find(x => x.id === id);
+  r.favorite = !r.favorite;
+  save();
+  renderRecords(cat);
+}
+
+function duplicate(cat,id) {
+  const r = JSON.parse(JSON.stringify(
+    records(cat).find(x => x.id === id)));
+  r.id = uid();
+  r.name += "（複製）";
+  r.updated = Date.now();
+  records(cat).push(r);
+  save();
+  openCategory(cat);
+}
+
+function removeRecord(cat,id) {
+  if(!confirm("この資料を削除しますか？")) return;
+  world().records[cat] =
+    records(cat).filter(r => r.id !== id);
+  save();
+  openCategory(cat);
+}
+
+function historyPage(cat,id) {
+  const r = records(cat).find(x => x.id === id);
+  app.innerHTML = `
+    <h2>編集履歴</h2>
+    <button onclick="detail('${cat}','${id}')">戻る</button>
+    ${(r.history || []).map(h => `
+      <div class="record">
+        ${new Date(h.date).toLocaleString("ja-JP")}
+        <h3>${esc(h.name)}</h3>
+        ${Object.entries(h.fields || {}).map(([k,v]) =>
+          `<p>${esc(k)}：${esc(v)}</p>`).join("")}
+      </div>
+    `).join("") || "履歴はありません。"}
+  `;
+}
+
+function recordText(cat,id) {
+  const r = records(cat).find(x => x.id === id);
+  return r.name + "\n\n" +
+    Object.entries(r.fields || {})
+      .filter(([k,v]) => v)
+      .map(([k,v]) => k+"：\n"+v).join("\n\n");
+}
+
+function download(content,name,type) {
+  const url = URL.createObjectURL(new Blob([content],{type}));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url),3000);
+}
+
+function exportText(cat,id) {
+  download(recordText(cat,id),"創作資料.txt","text/plain");
+}
+
+function shareX(cat,id) {
+  const r = records(cat).find(x => x.id === id);
+  const text = r.name + "\n" +
+    Object.values(r.fields || {}).filter(Boolean)
+      .join(" ").slice(0,85) + "\n#創作世界記録館";
+  window.open("https://twitter.com/intent/tweet?text="
+    + encodeURIComponent(text),"_blank","noopener");
+}
+
+function relationPage(cat) {
+  const chars = records("characters");
+  const rels = records(cat);
+  const options = chars.map(c =>
+    `<option value="${c.id}">${esc(c.name)}</option>`
+  ).join("");
+
+  app.innerHTML = `
+    <h2>${categories[cat][1]}</h2>
+    <button class="secondary" onclick="home()">戻る</button>
+    <div class="panel">
+      <label>人物A</label>
+      <select id="from">${options}</select>
+      <label>人物B</label>
+      <select id="to">${options}</select>
+      <label>関係性</label>
+      <input id="relationName"
+        placeholder="親友・敵対・親子・片思いなど">
+      <label>線の色</label>
+      <input type="color" id="relationColor" value="#876a39">
+      <label>関係の詳細・変化</label>
+      <textarea id="relationNote"></textarea>
+      <button onclick="addRelation('${cat}')">関係を登録</button>
+    </div>
+    <div class="panel" id="diagram"></div>
+    ${rels.map(r => `
+      <div class="record">
+        ${esc(chars.find(c=>c.id===r.from)?.name || "削除済み")}
+        → ${esc(chars.find(c=>c.id===r.to)?.name || "削除済み")}
+        <h3>${esc(r.name)}</h3>
+        <p>${esc(r.note)}</p>
+        <button class="secondary" onclick="
+          world().records['${cat}'] =
+          records('${cat}').filter(x=>x.id!=='${r.id}');
+          save();relationPage('${cat}')">削除</button>
+      </div>
+    `).join("")}
+  `;
+  drawDiagram(cat);
+}
+
+function addRelation(cat) {
+  const from = $("from").value;
+  const to = $("to").value;
+  if(!from || !to || from === to)
+    return alert("異なる人物を2人選択してください。");
+  const name = $("relationName").value.trim();
+  if(!name) return alert("関係性を入力してください。");
+  records(cat).push({
+    id:uid(), from,to,name,
+    color:$("relationColor").value,
+    note:$("relationNote").value
+  });
+  save();
+  relationPage(cat);
+}
+
+function drawDiagram(cat) {
+  const chars = records("characters");
+  const points = {};
+  const n = chars.length;
+  const radius = Math.max(100,n*20);
+  const size = radius*2+120;
+  const center = size/2;
+
+  chars.forEach((c,i) => {
+    const angle = i*2*Math.PI/Math.max(n,1)-Math.PI/2;
+    points[c.id] = {
+      x:center+radius*Math.cos(angle),
+      y:center+radius*Math.sin(angle)
+    };
+  });
+
+  $("diagram").innerHTML = `
+    <svg viewBox="0 0 ${size} ${size}">
+      ${records(cat).map(r => {
+        const a = points[r.from], b = points[r.to];
+        if(!a || !b) return "";
+        const color = /^#[0-9a-f]{6}$/i.test(r.color)
+          ? r.color : "#876a39";
+        return `
+          <line x1="${a.x}" y1="${a.y}"
+            x2="${b.x}" y2="${b.y}"
+            stroke="${color}" stroke-width="2"/>
+          <text x="${(a.x+b.x)/2}" y="${(a.y+b.y)/2-5}"
+            font-size="12" text-anchor="middle"
+            fill="currentColor">${esc(r.name)}</text>
+        `;
+      }).join("")}
+      ${chars.map(c => {
+        const p = points[c.id];
+        return `
+          <circle cx="${p.x}" cy="${p.y}" r="25"
+            fill="var(--paper)" stroke="var(--accent)"
+            stroke-width="2"/>
+          <text x="${p.x}" y="${p.y+4}"
+            font-size="17" text-anchor="middle"
+            fill="currentColor">♙</text>
+          <text x="${p.x}" y="${p.y+40}"
+            font-size="12" text-anchor="middle"
+            fill="currentColor">${esc(c.name)}</text>
+        `;
+      }).join("")}
+    </svg>
+  `;
+}
+
+const questions = [
+  "名前の由来は？","誕生日は？","出身地は？",
+  "幼少期はどんな子だった？","家族構成は？",
+  "最も古い記憶は？","初恋は？","親友は？",
+  "尊敬する人物は？","嫌いな人物は？",
+  "好きな食べ物は？","嫌いな食べ物は？",
+  "好きな飲み物は？","好きな季節は？",
+  "好きな色は？","好きな花は？",
+  "好きな音楽は？","好きな香りは？",
+  "趣味は？","特技は？",
+  "得意な学問は？","苦手なことは？",
+  "休日の過ごし方は？","睡眠時間は？",
+  "朝型か夜型か？","口癖は？",
+  "笑い方は？","怒り方は？",
+  "泣くときの癖は？","緊張したときの癖は？",
+  "長所は？","短所は？",
+  "自分の容姿をどう思う？","服装のこだわりは？",
+  "大切な持ち物は？","宝物は？",
+  "住んでいる場所は？","部屋の様子は？",
+  "金銭感覚は？","職業を選んだ理由は？",
+  "将来の夢は？","人生の目的は？",
+  "最大の恐怖は？","最大の後悔は？",
+  "最大の幸福は？","忘れたい記憶は？",
+  "忘れたくない記憶は？","秘密は？",
+  "誰にも言えない願いは？","弱点は？",
+  "愛とは何だと思う？","友情とは？",
+  "正義とは？","悪とは？",
+  "自由とは？","幸福とは？",
+  "死をどう考える？","神を信じる？",
+  "運命を信じる？","奇跡を信じる？",
+  "倫理観は？","絶対に許せないことは？",
+  "守りたいものは？","捨てられないものは？",
+  "犠牲にできるものは？","嘘をつくことはある？",
+  "嫉妬深い？","独占欲は強い？",
+  "人を信じやすい？","孤独に強い？",
+  "恋愛観は？","結婚観は？",
+  "理想の相手は？","愛情表現の方法は？",
+  "嫌われたらどうする？","裏切られたら？",
+  "謝罪するときは？","喧嘩したときは？",
+  "他人を慰める方法は？","助けを求められる？",
+  "危機にどう対応する？","戦い方は？",
+  "特殊能力は？","能力の代償は？",
+  "宿敵は？","人生の転機は？",
+  "過去の自分に何を伝える？","未来の自分に何を願う？",
+  "世界が終わるなら何をする？","願いが一つ叶うなら？",
+  "無人島に持っていくものは？","動物に例えるなら？",
+  "花に例えるなら？","色に例えるなら？",
+  "自分を一言で表すなら？","他人からどう見られている？",
+  "作者に言いたいことは？","物語での役割は？",
+  "理想の最期は？","最後に伝えたい言葉は？"
+];
+
+function questionPage(id) {
+  const key = world().id+":"+id;
+  if(!data.questions[key]) data.questions[key] = {};
+  app.innerHTML = `
+    <h2>キャラクターへの100の質問</h2>
+    <button onclick="detail('characters','${id}')">戻る</button>
+    <div class="panel">
+      ${questions.map((q,i) => `
+        <label>${i+1}. ${esc(q)}</label>
+        <textarea onchange="
+          data.questions['${key}'][${i}]=this.value;save()
+        ">${esc(data.questions[key][i])}</textarea>
+      `).join("")}
+      <button onclick="save();alert('保存しました')">保存</button>
+    </div>
+  `;
+}
+
+function tools() {
+  app.innerHTML = `
+    <h2>創作支援室</h2>
+    <div class="panel">
+      <h3>ランダム名前生成</h3>
+      <button onclick="generateName('jp')">和風</button>
+      <button onclick="generateName('west')">洋風</button>
+      <button onclick="generateName('fantasy')">幻想風</button>
+      <h3 id="nameResult"></h3>
+    </div>
+    <div class="panel">
+      <h3>創作お題</h3>
+      <button onclick="generatePrompt()">お題を引く</button>
+      <p id="promptResult"></p>
+    </div>
+    <div class="panel">
+      <h3>身長比較</h3>
+      <button onclick="heightChart()">比較する</button>
+      <div id="heightResult"></div>
+    </div>
+    <div class="panel">
+      <h3>誕生日一覧</h3>
+      <button onclick="birthdays()">一覧を表示</button>
+      <div id="birthdayResult"></div>
+    </div>
+    <div class="panel">
+      <h3>簡易設定チェック</h3>
+      <button onclick="checkSettings()">確認する</button>
+      <div id="checkResult"></div>
+    </div>
+  `;
+}
+
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+
+function generateName(type) {
+  const sets = {
+    jp: [
+      ["月城","黒羽","白銀","逢魔","神代","九条","雨宮","常盤"],
+      ["零","紫苑","朔夜","深雪","玲","千景","凛","紅葉"]
+    ],
+    west: [
+      ["Eleanor","Lucien","Victor","Alice","Noah","Edgar"],
+      ["Raven","Blackwood","Rose","Ashford","Winter","Graves"]
+    ],
+    fantasy: [
+      ["アスト","ネフィ","ルミ","ヴェル","エル","ノク"],
+      ["リア","シア","ディア","ネス","フィス","ティア"]
+    ]
+  };
+  const s = sets[type];
+  $("nameResult").textContent =
+    pick(s[0])+(type==="fantasy"?"":" ")+pick(s[1]);
+}
+
+function generatePrompt() {
+  $("promptResult").textContent =
+    pick(["廃墟の教会","誰もいない図書館","赤い月の夜",
+      "忘れられた王国","海底都市","雪の降る墓地"])+"で、"+
+    pick(["死んだはずの人物と再会する",
+      "世界の秘密を知る","自分の記憶を失う",
+      "未来からの手紙を受け取る",
+      "禁じられた契約を結ぶ","神から名前を奪われる"])+"。";
+}
+
+function heightChart() {
+  if(!world()) return alert("世界を登録してください。");
+  const list = records("characters").map(c => ({
+    name:c.name,
+    height:parseFloat(c.fields["身長(cm)"])
+  })).filter(c => c.height > 0);
+  const max = Math.max(1,...list.map(c=>c.height));
+
+  $("heightResult").innerHTML = list.map(c => `
+    <p>${esc(c.name)}：${c.height} cm</p>
+    <div style="background:var(--accent);
+      height:20px;width:${c.height/max*100}%"></div>
+  `).join("") || "身長を登録してください。";
+}
+
+function birthdays() {
+  if(!world()) return alert("世界を登録してください。");
+  $("birthdayResult").innerHTML =
+    records("characters")
+      .filter(c=>c.fields["誕生日"])
+      .sort((a,b)=>a.fields["誕生日"]
+        .localeCompare(b.fields["誕生日"],"ja",{numeric:true}))
+      .map(c=>`<p>${esc(c.fields["誕生日"])}：${esc(c.name)}</p>`)
+      .join("") || "誕生日の登録がありません。";
+}
+
+function checkSettings() {
+  if(!world()) return alert("世界を登録してください。");
+  const chars = records("characters");
+  const warnings = [];
+  const names = new Set();
+
+  chars.forEach(c => {
+    if(names.has(c.name))
+      warnings.push(c.name+"：同名人物が存在します");
+    names.add(c.name);
+    const h = parseFloat(c.fields["身長(cm)"]);
+    if(!Number.isNaN(h) && h <= 0)
+      warnings.push(c.name+"：身長の値を確認してください");
+  });
+
+  ["relations","family"].forEach(cat => {
+    records(cat).forEach(r => {
+      if(!chars.some(c=>c.id===r.from) ||
+         !chars.some(c=>c.id===r.to))
+        warnings.push(r.name+"：参照先の人物が存在しません");
+    });
+  });
+
+  $("checkResult").innerHTML = warnings.length
+    ? warnings.map(w=>`<p>${esc(w)}</p>`).join("")
+    : "簡易チェックで問題は見つかりませんでした。";
+}
+
+async function makeCard(id) {
+  const r = records("characters").find(c=>c.id===id);
+  const canvas = document.createElement("canvas");
+  canvas.width=1000;
+  canvas.height=1200;
+  const ctx=canvas.getContext("2d");
+
+  ctx.fillStyle="#f3e8d0";
+  ctx.fillRect(0,0,1000,1200);
+  ctx.strokeStyle="#876a39";
+  ctx.lineWidth=5;
+  ctx.strokeRect(30,30,940,1140);
+  ctx.strokeRect(42,42,916,1116);
+
+  ctx.fillStyle="#392b22";
+  ctx.textAlign="center";
+  ctx.font="26px serif";
+  ctx.fillText("CREATIVE ARCHIVES",500,100);
+
+  if(r.images?.[0]) {
+    const img=new Image();
+    img.src=r.images[0];
+    try {
+      await img.decode();
+      const scale=Math.min(800/img.width,700/img.height);
+      const w=img.width*scale,h=img.height*scale;
+      ctx.drawImage(img,(1000-w)/2,150,w,h);
+    } catch(e) {}
+  }
+
+  ctx.font="48px serif";
+  ctx.fillText(r.name,500,920,850);
+  ctx.font="27px serif";
+  ctx.fillText(
+    [r.fields["種族"],r.fields["職業・役職"]]
+      .filter(Boolean).join(" / "),500,980,850);
+  ctx.font="22px serif";
+  ctx.fillText(world().name,500,1090,850);
+
+  const a=document.createElement("a");
+  a.href=canvas.toDataURL("image/png");
+  a.download=r.name+"-card.png";
+  a.click();
+}
+
+const defaultTheme = {
+  bg:"#e9dfca",
+  paper:"#f8f2e6",
+  ink:"#392b22",
+  accent:"#876a39",
+  line:"#b9a584"
+};
+
+function applyTheme() {
+  Object.entries({...defaultTheme,...data.theme})
+    .forEach(([k,v])=>{
+      if(/^#[0-9a-f]{6}$/i.test(v))
+        document.documentElement.style.setProperty("--"+k,v);
+    });
+}
+
+function settings() {
+  const labels = {
+    bg:"背景色",paper:"資料用紙の色",
+    ink:"文字色",accent:"装飾・ボタン色",line:"枠線色"
+  };
+  app.innerHTML = `
+    <h2>記録館の設定</h2>
+    <div class="panel">
+      <h3>自由配色</h3>
+      ${Object.entries({...defaultTheme,...data.theme})
+        .filter(([k])=>labels[k])
+        .map(([k,v])=>`
+          <label>${labels[k]}</label>
+          <input type="color" value="${esc(v)}"
+            oninput="data.theme['${k}']=this.value;
+              applyTheme();save()">
+        `).join("")}
+      <button onclick="resetTheme()">初期配色</button>
+      <button onclick="darkTheme()">ダークモード</button>
+    </div>
+    <div class="panel">
+      <h3>データ管理</h3>
+      <p>定期的にバックアップを保存してください。</p>
+      <button onclick="backup()">バックアップ出力</button>
+      <label>バックアップから復元</label>
+      <input type="file" accept=".json,application/json"
+        onchange="restore(this)">
+    </div>
+  `;
+}
+
+function resetTheme() {
+  data.theme={...defaultTheme};
+  applyTheme();save();settings();
+}
+
+function darkTheme() {
+  data.theme={
+    bg:"#171411",paper:"#29231e",
+    ink:"#eee4d2",accent:"#927445",line:"#665644"
+  };
+  applyTheme();save();settings();
+}
+
+function backup() {
+  download(JSON.stringify(data),
+    "creative-archive-backup.json","application/json");
+}
+
+async function restore(input) {
+  if(!input.files[0]) return;
+  try {
+    const restored=JSON.parse(await input.files[0].text());
+    if(!Array.isArray(restored.worlds))
+      throw new Error("invalid");
+    if(!restored.worlds.every(w =>
+      typeof w.id==="string" &&
+      typeof w.name==="string" &&
+      w.records && typeof w.records==="object"))
+      throw new Error("invalid");
+    if(!confirm("現在のデータをバックアップで置き換えますか？"))
+      return;
+    data={
+      worlds:restored.worlds,
+      current:restored.current,
+      theme:restored.theme || {},
+      questions:restored.questions || {}
+    };
+    save();applyTheme();home();
+  } catch(e) {
+    alert("バックアップを読み込めませんでした。");
+  }
+}
+
+async function init() {
+  try {
+    await openDB();
+    await load();
+    applyTheme();
+    home();
+  } catch(e) {
+    app.textContent =
+      "保存領域を開けません。通常のブラウザで開いてください。";
+  }
+}
+init();
+</script>
+</body>
+</html>
