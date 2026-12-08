@@ -250,6 +250,49 @@ img {
   border-radius: 20px; padding: 8px 14px; margin: 0;
   border: 1px solid #00000033; font-size: 14px;
 }
+.char-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+}
+.char-card {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 12px;
+  cursor: pointer;
+  text-align: center;
+  box-shadow: 0 3px 10px #00000010;
+}
+.char-card .img-shield img {
+  width: 100%;
+  height: 200px;
+  object-fit: contain;
+}
+.char-placeholder {
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 56px;
+  opacity: .45;
+  border: 1px dashed var(--line);
+}
+.material-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+.material-item {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 8px;
+}
+.material-item .img-shield img {
+  width: 100%;
+  height: 180px;
+  object-fit: contain;
+}
+.material-item .actions button { font-size: 12px; padding: 6px 8px; }
 @media(min-width: 700px) {
   .grid { grid-template-columns: repeat(4, 1fr); }
 }
@@ -265,6 +308,7 @@ img {
 
 <nav>
   <button onclick="home()">書庫</button>
+  <button onclick="characterBook()">👤 キャラクター帳</button>
   <button onclick="worldManager()">📚 本棚・世界管理</button>
   <button onclick="tools()">創作支援</button>
   <button onclick="settings()">設定</button>
@@ -509,7 +553,8 @@ function home() {
       <h2>${esc(w?.name || "未登録")}</h2>
       <p>${esc(w?.description || "新しい創作世界を登録しましょう。")}</p>
       <button onclick="worldManager()">📚 本棚で世界を切り替える</button>
-      ${w ? `<button class="secondary" onclick="shareWorld('${w.id}')">𝕏 この世界をXで共有</button>` : ""}
+      ${w ? `<button onclick="characterBook()">👤 キャラクター帳（${records('characters').length}人）</button>
+      <button class="secondary" onclick="shareWorld('${w.id}')">𝕏 この世界をXで共有</button>` : ""}
     </div>
     ${data.worlds.length ? `
     <h2>📚 本棚（${data.worlds.length}冊）</h2>
@@ -716,6 +761,196 @@ function deleteWorld(id) {
   worldManager();
 }
 
+let charQuery = "";
+let charSort = "updated";
+
+function charNotes(r) {
+  if(!Array.isArray(r.images)) r.images = [];
+  if(!Array.isArray(r.imageNotes)) r.imageNotes = [];
+  while(r.imageNotes.length < r.images.length) r.imageNotes.push("");
+  if(r.imageNotes.length > r.images.length)
+    r.imageNotes.length = r.images.length;
+  return r.imageNotes;
+}
+
+function characterBook() {
+  if(!world()) return worldManager();
+  currentView = "characters";
+  app.innerHTML = `
+    <button class="secondary" onclick="home()">書庫へ戻る</button>
+    <h2>👤 キャラクター帳 ― ${esc(world().name)}</h2>
+    <p class="muted">キャラクターごとに、立ち絵・衣装・表情・色見本などの画像資料を貼って管理できます。カードを押すと、そのキャラの資料ページが開きます。</p>
+    <button onclick="editor('characters')">＋ 新規キャラクター登録</button>
+    <input id="charSearch" placeholder="名前・タグ・設定で検索" value="${esc(charQuery)}"
+      oninput="charQuery=this.value;renderCharBook()">
+    <select id="charSortSel" onchange="charSort=this.value;renderCharBook()">
+      <option value="updated" ${charSort==="updated"?"selected":""}>更新順</option>
+      <option value="name" ${charSort==="name"?"selected":""}>名前順</option>
+      <option value="images" ${charSort==="images"?"selected":""}>画像資料が多い順</option>
+      <option value="favorite" ${charSort==="favorite"?"selected":""}>お気に入り優先</option>
+    </select>
+    <div id="charBookArea"></div>
+  `;
+  renderCharBook();
+}
+
+function renderCharBook() {
+  const el = $("charBookArea");
+  if(!el) return;
+  let list = records("characters").filter(r =>
+    JSON.stringify({name:r.name, fields:r.fields, tags:r.tags})
+      .toLowerCase().includes(charQuery.toLowerCase()));
+  list.sort((a,b) => {
+    if(charSort === "name") return a.name.localeCompare(b.name,"ja");
+    if(charSort === "images") return (b.images?.length || 0) - (a.images?.length || 0);
+    if(charSort === "favorite") return Number(b.favorite) - Number(a.favorite);
+    return (b.updated || 0) - (a.updated || 0);
+  });
+  el.innerHTML = list.length ? `
+    <div class="char-grid">
+      ${list.map(r => `
+        <div class="char-card" onclick="characterSheet('${r.id}')" title="クリックで資料ページを開く">
+          ${r.images?.[0] ? imgHTML(r.images[0]) : `<div class="char-placeholder">♙</div>`}
+          <h3>${r.favorite ? "★ " : ""}${esc(r.name)}</h3>
+          ${r.fields?.["ふりがな"] ? `<div class="muted">${esc(r.fields["ふりがな"])}</div>` : ""}
+          <p>${esc([r.fields?.["種族"], r.fields?.["所属"], r.fields?.["職業・役職"]].filter(Boolean).join(" / "))}</p>
+          ${(r.tags || "").split(",").filter(Boolean)
+            .map(t => `<span class="tag">${esc(t)}</span>`).join("")}
+          <div><span class="tag">🖼 画像資料 ${r.images?.length || 0} 枚</span></div>
+          <div class="muted">${new Date(r.updated || Date.now()).toLocaleDateString("ja-JP")} 更新</div>
+        </div>
+      `).join("")}
+    </div>`
+    : `<div class="panel">キャラクターがまだいません。「＋ 新規キャラクター登録」から追加できます。</div>`;
+}
+
+function characterSheet(id) {
+  const r = records("characters").find(x => x.id === id);
+  if(!r) return characterBook();
+  currentView = "characters";
+  const notes = charNotes(r);
+  app.innerHTML = `
+    <button class="secondary" onclick="characterBook()">👤 キャラクター帳へ戻る</button>
+    <button class="secondary" onclick="home()">書庫へ戻る</button>
+    <h2>${r.favorite ? "★ " : ""}${esc(r.name)}</h2>
+    ${(r.tags || "").split(",").filter(Boolean)
+      .map(t => `<span class="tag">${esc(t)}</span>`).join("")}
+    <div class="panel">
+      ${r.images?.[0] ? imgHTML(r.images[0]) : `<div class="char-placeholder">♙ 画像資料はまだありません</div>`}
+      ${Object.entries(r.fields || {})
+        .filter(([k,v]) => v)
+        .map(([k,v]) => `
+          <h4>${esc(k)}</h4>
+          <p style="white-space:pre-wrap">${esc(v)}</p>
+        `).join("") || `<p class="muted">プロフィール項目はまだ登録されていません。</p>`}
+      <div class="actions">
+        <button onclick="editor('characters','${id}')">プロフィールを編集</button>
+        <button class="secondary" onclick="shareX('characters','${id}')">𝕏 Xで共有</button>
+        <button class="secondary" onclick="questionPage('${id}')">100の質問</button>
+        <button class="secondary" onclick="makeCard('${id}')">紹介カード生成</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>🖼 画像資料（${r.images?.length || 0}枚）</h3>
+      <p>このキャラクターの資料画像を貼る場所です。立ち絵・衣装・表情差分・色見本・参考画像などを、まとめて置けます。</p>
+      <label>画像資料を追加（複数選択できます／1枚15MBまで）</label>
+      <input type="file" accept="image/*" multiple
+        onchange="addCharacterImages('${id}', this)">
+      <p class="muted">画像はこの端末の中にだけ保存されます。表示には保存防止のシールドが付きます。各画像には「衣装資料」「表情」などのメモを付けられます。先頭の画像がメイン画像としてキャラクター帳と一覧に表示されます。</p>
+      <div class="material-grid">
+        ${r.images.map((src,i) => `
+          <div class="material-item">
+            ${imgHTML(src)}
+            ${i === 0 ? `<span class="tag">メイン画像</span>` : ""}
+            <p>${notes[i] ? esc(notes[i]) : `<span class="muted">メモなし</span>`}</p>
+            <div class="actions">
+              ${i !== 0 ? `<button onclick="setMainImage('${id}',${i})">メインにする</button>` : ""}
+              <button class="secondary" onclick="editImageNote('${id}',${i})">メモ編集</button>
+              ${i > 0 ? `<button class="secondary" onclick="moveCharacterImage('${id}',${i},-1)">←前へ</button>` : ""}
+              ${i < r.images.length - 1 ? `<button class="secondary" onclick="moveCharacterImage('${id}',${i},1)">次へ→</button>` : ""}
+              <button class="secondary" onclick="removeCharacterImage('${id}',${i})">削除</button>
+            </div>
+          </div>
+        `).join("") || `<p class="muted">まだ画像資料がありません。上の欄から追加できます。</p>`}
+      </div>
+    </div>
+  `;
+}
+
+async function addCharacterImages(id, input) {
+  const r = records("characters").find(x => x.id === id);
+  if(!r) return;
+  charNotes(r);
+  for(const file of input.files) {
+    if(!file.type.startsWith("image/")) continue;
+    if(file.size > 15000000) {
+      alert("15MB以下の画像を選択してください。");
+      continue;
+    }
+    const result = await new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+    if(result) { r.images.push(result); r.imageNotes.push(""); }
+  }
+  r.updated = Date.now();
+  save();
+  input.value = "";
+  characterSheet(id);
+}
+
+function setMainImage(id, i) {
+  const r = records("characters").find(x => x.id === id);
+  if(!r || i <= 0) return;
+  charNotes(r);
+  const [src] = r.images.splice(i,1);
+  const [note] = r.imageNotes.splice(i,1);
+  r.images.unshift(src);
+  r.imageNotes.unshift(note);
+  r.updated = Date.now();
+  save();
+  characterSheet(id);
+}
+
+function moveCharacterImage(id, i, dir) {
+  const r = records("characters").find(x => x.id === id);
+  if(!r) return;
+  const j = i + dir;
+  if(j < 0 || j >= r.images.length) return;
+  charNotes(r);
+  [r.images[i], r.images[j]] = [r.images[j], r.images[i]];
+  [r.imageNotes[i], r.imageNotes[j]] = [r.imageNotes[j], r.imageNotes[i]];
+  r.updated = Date.now();
+  save();
+  characterSheet(id);
+}
+
+function editImageNote(id, i) {
+  const r = records("characters").find(x => x.id === id);
+  if(!r) return;
+  charNotes(r);
+  const note = prompt("画像資料のメモ（例：衣装資料／表情差分／色見本）", r.imageNotes[i] || "");
+  if(note === null) return;
+  r.imageNotes[i] = note;
+  r.updated = Date.now();
+  save();
+  characterSheet(id);
+}
+
+function removeCharacterImage(id, i) {
+  const r = records("characters").find(x => x.id === id);
+  if(!r) return;
+  if(!confirm("この画像資料を削除しますか？")) return;
+  charNotes(r);
+  r.images.splice(i,1);
+  r.imageNotes.splice(i,1);
+  r.updated = Date.now();
+  save();
+  characterSheet(id);
+}
+
 function openCategory(cat) {
   if(!world()) return worldManager();
   if(cat === "relations" || cat === "family")
@@ -790,11 +1025,14 @@ function renderRecords(cat) {
 }
 
 let draftImages = [];
+let draftImageNotes = [];
 let editingFields = [];
 
 function editor(cat,id) {
   const r = records(cat).find(x => x.id === id);
   draftImages = [...(r?.images || [])];
+  draftImageNotes = [...(r?.imageNotes || [])];
+  while(draftImageNotes.length < draftImages.length) draftImageNotes.push("");
   editingFields = [...new Set([
     ...(schemas[cat] || []),
     ...Object.keys(r?.fields || {})
@@ -859,7 +1097,7 @@ async function addImages(input) {
       reader.onerror = () => resolve(null);
       reader.readAsDataURL(file);
     });
-    if(result) draftImages.push(result);
+    if(result) { draftImages.push(result); draftImageNotes.push(""); }
   }
   previewImages();
   input.value = "";
@@ -869,8 +1107,10 @@ function previewImages() {
   $("imagePreview").innerHTML = draftImages.map((src,i) => `
     <div>
       ${imgHTML(src)}
+      <input placeholder="画像のメモ（衣装・表情・色見本など）" value="${esc(draftImageNotes[i] || "")}"
+        onchange="draftImageNotes[${i}]=this.value">
       <button class="secondary" onclick="
-        draftImages.splice(${i},1);previewImages()">
+        draftImages.splice(${i},1);draftImageNotes.splice(${i},1);previewImages()">
         画像削除
       </button>
     </div>
@@ -894,6 +1134,7 @@ function saveRecord(cat,id) {
     tags: $("recordTags").value,
     fields,
     images: [...draftImages],
+    imageNotes: [...draftImageNotes],
     favorite: old?.favorite || false,
     updated: Date.now(),
     history: [
@@ -937,6 +1178,7 @@ function detail(cat,id) {
       <button onclick="shareX('${cat}','${id}')">𝕏 Xで共有</button>
       <button onclick="historyPage('${cat}','${id}')">編集履歴</button>
       ${cat === "characters" ? `
+        <button onclick="characterSheet('${id}')">👤 キャラクター帳で開く（画像資料）</button>
         <button onclick="questionPage('${id}')">100の質問</button>
         <button onclick="makeCard('${id}')">紹介カード生成</button>
       ` : ""}
