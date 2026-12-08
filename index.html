@@ -107,11 +107,39 @@ main {
 }
 nav {
   display: flex;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--line);
-  padding: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--paper);
+  border-bottom: 3px double var(--accent);
+  padding: 10px 8px;
+  box-shadow: 0 2px 10px #00000018;
 }
-nav button { white-space: nowrap; }
+nav button {
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: bold;
+  padding: 12px 16px;
+}
+nav button.nav-history {
+  background: transparent;
+  border: 2px solid var(--button);
+  color: var(--ink);
+  font-size: 16px;
+}
+nav button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.nav-where {
+  font-size: 13px;
+  opacity: .75;
+  padding: 0 8px;
+  white-space: nowrap;
+}
 h2 {
   border-bottom: 3px double var(--line);
   padding-bottom: 12px;
@@ -307,11 +335,14 @@ img {
 </header>
 
 <nav>
-  <button onclick="home()">書庫</button>
+  <button id="navBack" class="nav-history" onclick="goBack()" disabled>← 戻る</button>
+  <button id="navForward" class="nav-history" onclick="goForward()" disabled>進む →</button>
+  <span id="navWhere" class="nav-where"></span>
+  <button onclick="home()">🏠 書庫</button>
   <button onclick="characterBook()">👤 キャラクター帳</button>
   <button onclick="worldManager()">📚 本棚・世界管理</button>
-  <button onclick="tools()">創作支援</button>
-  <button onclick="settings()">設定</button>
+  <button onclick="tools()">🛠 創作支援</button>
+  <button onclick="settings()">⚙ 設定</button>
   <button onclick="backup()">💾 バックアップ保存</button>
 </nav>
 
@@ -543,7 +574,66 @@ function shareShelf() {
   shareText(`創作世界記録館の本棚に ${data.worlds.length} 冊・資料 ${total} 件を収蔵中。\n#創作世界記録館 #創作\n${SITE_URL}`);
 }
 
+const viewNames = {
+  home:"書庫", worldManager:"本棚・世界管理", characterBook:"キャラクター帳",
+  characterSheet:"キャラクター資料", openCategory:"資料一覧", editor:"編集",
+  detail:"資料の詳細", relationPage:"相関図・家系図", historyPage:"編集履歴",
+  questionPage:"100の質問", tools:"創作支援", settings:"設定", editWorld:"本の編集"
+};
+let navStack = [];
+let navFuture = [];
+let navCurrent = null;
+let navRestoring = false;
+
+function navTo(name, args) {
+  if(navRestoring) { navCurrent = {name, args}; updateNavButtons(); return; }
+  const next = {name, args};
+  if(navCurrent && JSON.stringify(navCurrent) !== JSON.stringify(next)) {
+    navStack.push(navCurrent);
+    if(navStack.length > 50) navStack.shift();
+    navFuture = [];
+  }
+  navCurrent = next;
+  updateNavButtons();
+}
+function restoreView(v) {
+  const fn = window[v.name];
+  if(typeof fn === "function") fn(...(v.args || []));
+}
+function goBack() {
+  if(!navStack.length) return;
+  navFuture.push(navCurrent);
+  const prev = navStack.pop();
+  navRestoring = true;
+  restoreView(prev);
+  navRestoring = false;
+  navCurrent = prev;
+  updateNavButtons();
+}
+function goForward() {
+  if(!navFuture.length) return;
+  navStack.push(navCurrent);
+  const next = navFuture.pop();
+  navRestoring = true;
+  restoreView(next);
+  navRestoring = false;
+  navCurrent = next;
+  updateNavButtons();
+}
+function updateNavButtons() {
+  const b = $("navBack"), f = $("navForward"), w = $("navWhere");
+  if(b) b.disabled = !navStack.length;
+  if(f) f.disabled = !navFuture.length;
+  if(w) w.textContent = navCurrent
+    ? "いまのページ：" + (viewNames[navCurrent.name] || "") : "";
+}
+document.addEventListener("keydown", e => {
+  if(e.altKey && e.key === "ArrowLeft") { e.preventDefault(); goBack(); }
+  if(e.altKey && e.key === "ArrowRight") { e.preventDefault(); goForward(); }
+});
+
 function home() {
+  navTo("home", []);
   currentView = "home";
   const w = world();
   app.innerHTML = `
@@ -621,6 +711,7 @@ function renderShelf() {
 }
 
 function worldManager() {
+  navTo("worldManager", []);
   currentView = "shelf";
   app.innerHTML = `
     <h2>📚 本棚 ― 創作世界の管理</h2>
@@ -720,6 +811,7 @@ function selectWorld(id) {
 function editWorld(id) {
   const w = data.worlds.find(x => x.id === id);
   if(!w) return;
+  navTo("editWorld", [id]);
   currentView = "shelf";
   app.innerHTML = `
     <h2>📖 本の編集 ― ${esc(w.name)}</h2>
@@ -775,6 +867,7 @@ function charNotes(r) {
 
 function characterBook() {
   if(!world()) return worldManager();
+  navTo("characterBook", []);
   currentView = "characters";
   app.innerHTML = `
     <button class="secondary" onclick="home()">書庫へ戻る</button>
@@ -827,6 +920,7 @@ function renderCharBook() {
 function characterSheet(id) {
   const r = records("characters").find(x => x.id === id);
   if(!r) return characterBook();
+  navTo("characterSheet", [id]);
   currentView = "characters";
   const notes = charNotes(r);
   app.innerHTML = `
@@ -953,6 +1047,7 @@ function removeCharacterImage(id, i) {
 
 function openCategory(cat) {
   if(!world()) return worldManager();
+  navTo("openCategory", [cat]);
   if(cat === "relations" || cat === "family")
     return relationPage(cat);
 
@@ -1029,6 +1124,7 @@ let draftImageNotes = [];
 let editingFields = [];
 
 function editor(cat,id) {
+  navTo("editor", [cat, id || ""]);
   const r = records(cat).find(x => x.id === id);
   draftImages = [...(r?.images || [])];
   draftImageNotes = [...(r?.imageNotes || [])];
@@ -1157,6 +1253,7 @@ function saveRecord(cat,id) {
 }
 
 function detail(cat,id) {
+  navTo("detail", [cat, id]);
   const r = records(cat).find(x => x.id === id);
   if(!r) return openCategory(cat);
   app.innerHTML = `
@@ -1213,6 +1310,7 @@ function removeRecord(cat,id) {
 }
 
 function historyPage(cat,id) {
+  navTo("historyPage", [cat, id]);
   const r = records(cat).find(x => x.id === id);
   app.innerHTML = `
     <h2>編集履歴</h2>
@@ -1259,6 +1357,7 @@ function shareX(cat,id) {
 }
 
 function relationPage(cat) {
+  navTo("relationPage", [cat]);
   const chars = records("characters");
   const rels = records(cat);
   const options = chars.map(c =>
@@ -1418,6 +1517,7 @@ const questions = [
 ];
 
 function questionPage(id) {
+  navTo("questionPage", [id]);
   const key = world().id+":"+id;
   if(!data.questions[key]) data.questions[key] = {};
   app.innerHTML = `
@@ -1436,6 +1536,7 @@ function questionPage(id) {
 }
 
 function tools() {
+  navTo("tools", []);
   currentView = "tools";
   app.innerHTML = `
     <h2>創作支援室</h2>
@@ -1630,6 +1731,7 @@ function applyTheme() {
 }
 
 function settings() {
+  navTo("settings", []);
   currentView = "settings";
   const labels = {
     bg:"背景色",paper:"資料用紙の色",
